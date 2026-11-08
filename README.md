@@ -1,208 +1,197 @@
 [![SDK](https://img.shields.io/badge/Symcon-PHPModul-red.svg)](https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/)
 [![Module Version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FNall-chan%2FNoTrigger%2Frefs%2Fheads%2Fmaster%2Flibrary.json&query=%24.version&label=Modul%20Version&color=blue)](https://community.symcon.de/t/modul-notrigger-ueberwachen-von-ips-variablen-auf-ausbleibende-aktualisierung-oder-veraenderung/42474)
 [![Symcon Version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FNall-chan%2FNoTrigger%2Frefs%2Fheads%2Fmaster%2Flibrary.json&query=%24.compatibility.version&suffix=%3E&label=Symcon%20Version&color=green)](https://www.symcon.de/de/service/dokumentation/installation/migrationen/v80-v81-q3-2025/)  
-[![License](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-green.svg)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
+[![License](https://img.shields.io/badge/License-Custom--NC--SA-green.svg)](#7-lizenz)
 [![Check Style](https://github.com/Nall-chan/NoTrigger/workflows/Check%20Style/badge.svg)](https://github.com/Nall-chan/NoTrigger/actions) [![Run Tests](https://github.com/Nall-chan/NoTrigger/workflows/Run%20Tests/badge.svg)](https://github.com/Nall-chan/NoTrigger/actions)  
-[![PayPal.Me](https://img.shields.io/badge/PayPal-Me-lightblue.svg)](#5-spenden)[![Wunschliste](https://img.shields.io/badge/Wunschliste-Amazon-ff69fb.svg)](#5-spenden)  
+[![PayPal.Me](https://img.shields.io/badge/PayPal-Me-lightblue.svg)](#4-spenden)[![Wunschliste](https://img.shields.io/badge/Wunschliste-Amazon-ff69fb.svg)](#4-spenden)  
 
 # Variablenüberwachung (NoTrigger) <!-- omit in toc -->  
 
-Überwachen von IPS-Variablen auf ausbleibende Aktualisierung oder Veränderung.  
+Überwachen von Symcon-Variablen auf ausbleibende Aktualisierung oder Veränderung.  
 
 ## Inhaltsverzeichnis <!-- omit in toc -->  
 
 - [1. Funktionsumfang](#1-funktionsumfang)
 - [2. Voraussetzungen](#2-voraussetzungen)
-- [3. Installation](#3-installation)
-- [4. Einrichten der Instanzen in IP-Symcon](#4-einrichten-der-instanzen-in-ip-symcon)
-  - [1. Variablenüberwachung (single)](#1-variablenüberwachung-single)
-  - [2. Variablenüberwachung (group)](#2-variablenüberwachung-group)
-- [5. Aktionen konfigurieren](#5-aktionen-konfigurieren)
-- [6. Variablen im PHP-Script bei 'Führe Automation aus'](#6-variablen-im-php-script-bei-führe-automation-aus)
-- [7. Anhang](#7-anhang)
+- [3. Software-Installation](#3-software-installation)
+- [4. Enthaltende Module](#4-enthaltende-module)
+  - [Variablenüberwachung (Single)](#variablenüberwachung-single)
+  - [Variablenüberwachung (Group)](#variablenüberwachung-group)
+- [5. Gemeinsame Einstellungen](#5-gemeinsame-einstellungen)
+  - [1. Instanz anlegen](#1-instanz-anlegen)
+  - [2. Eigenschaften](#2-eigenschaften)
+  - [3. Statusvariable STATE](#3-statusvariable-state)
+  - [4. Aktionen](#4-aktionen)
+  - [5. Statuscodes](#5-statuscodes)
+- [6. Anhang](#6-anhang)
   - [1. Danksagung](#1-danksagung)
   - [2. GUID der Module](#2-guid-der-module)
-  - [3. Parameter der Instanzen](#3-parameter-der-instanzen)
-  - [4. Changelog](#4-changelog)
-  - [5. Spenden](#5-spenden)
-- [8. Lizenz](#8-lizenz)
+  - [3. Changelog](#3-changelog)
+  - [4. Spenden](#4-spenden)
+- [7. Lizenz](#7-lizenz)
 
 ## 1. Funktionsumfang
 
-Überwachen von IPS-Variablen auf ausbleibende Aktualisierung oder Veränderung.  
-Grundidee war festzustellen ob bestimme (Status)Variablen regelmäßig aktualisiert werden, um dann, bei ausbleiben der Aktualisierung, entsprechend hierauf reagieren zu können.  
-  
+Überwachen von Symcon-Variablen auf ausbleibende Aktualisierung oder Veränderung.  
+Grundidee war festzustellen, ob bestimmte (Status-)Variablen regelmäßig aktualisiert werden, um dann bei Ausbleiben der Aktualisierung entsprechend reagieren zu können.  
+
 Beispiele:  
-  
--- Homematic-Rauchmelder  
-Alle paar (5?) Tage senden diese ihren Status an die CCU/Lan-Adapter. Sollte ein Melder dies nicht mehr machen, sollte eine eMail versendet werden.  
-  
--- EM1000 / CUL  
-Alle 5 Minuten werden die Datensätze von den Geräten gesendet, sollte dies nicht mehr passieren, soll die I/O Instanz einmal geschlossen und neu geöffnet werden.  
-  
--- Daten von einem Gerät im Netzwerk per Push oder Poll.  
-Alle 10 Sekunden kommen Daten per (beliebiges Netzwerkgerät) rein. Im Fehlerfall soll ein Script das Gerät per Telnet neu starten.  
-  
--- eMail-Abfrage  
-Alle 5 Minuten soll IPS eMails prüfen. Ändert sich der Zeitstempel der Variable 'Last message' 15min lang nicht, wird eine Meldung auf dem Webfront ausgegeben.  
-  
--- 1Wire / ModBus  
-Alle 10 Sek werden Werte gelesen. Ändern ein Sensor sich 60 Sekunden lang nicht ist entweder abgeklemmt oder defekt => Meldung per eMail  
-  
--- Erinnerung Lüften  
-Einmal am Tag müssen drei Fenster zum Lüften geöffnet werden, nach 36h wird eine Meldung erzeugt das noch nicht gelüftet wurde.  
-  
-etc....  
-  
-Die Funktion besteht im wesentlichen darin festzustellen ob sich eine Variable ändert bzw. aktualisiert.  
-Sollte Dies innerhalb der konfigurierten Intervall-Zeit geschehen, wird keine Aktion ausgelöst.  
-Nach Ablauf der Intervall-Zeit wird, je nach Konfiguration, eine Statusvariable gesetzt und die konfigurierten Aktionen ausgelöst.  
-Über die konfigurierbaren Aktionen können dann weitere Maßnahmen und Steuerungen erfolgen (Ablaufplan starten, Script starten, WFC_Notification / eMail / Steckdose aus & einschalten etc).  
+
+- **Homematic-Rauchmelder:**  
+  Alle paar (5?) Tage senden diese ihren Status an die CCU bzw. den LAN-Adapter. Sollte ein Melder dies nicht mehr tun, soll eine eMail versendet werden.  
+- **EM1000 / CUL:**  
+  Alle 5 Minuten werden die Datensätze von den Geräten gesendet. Passiert dies nicht mehr, soll die I/O-Instanz einmal geschlossen und neu geöffnet werden.  
+- **Daten von einem Gerät im Netzwerk per Push oder Poll:**  
+  Alle 10 Sekunden kommen Daten von einem beliebigen Netzwerkgerät herein. Im Fehlerfall soll ein Skript das Gerät per Telnet neu starten.  
+- **eMail-Abfrage:**  
+  Alle 5 Minuten soll Symcon eMails prüfen. Ändert sich der Zeitstempel der Variable 'Last message' 15 Minuten lang nicht, wird eine Meldung im WebFront ausgegeben.  
+- **1-Wire / Modbus:**  
+  Alle 10 Sekunden werden Werte gelesen. Ändert sich ein Sensorwert 60 Sekunden lang nicht, ist der Sensor entweder abgeklemmt oder defekt, dann soll eine eMail gesendet werden.  
+- **Erinnerung Lüften:**  
+  Einmal am Tag müssen drei Fenster zum Lüften geöffnet werden. Nach 36 Stunden wird eine Meldung erzeugt, dass noch nicht gelüftet wurde.  
+
+Die Funktion besteht im Wesentlichen darin festzustellen, ob sich eine Variable ändert bzw. aktualisiert.  
+Geschieht dies innerhalb der konfigurierten Intervallzeit, wird keine Aktion ausgelöst.  
+Nach Ablauf der Intervallzeit wird, je nach Konfiguration, eine Statusvariable gesetzt und es werden die konfigurierten Aktionen ausgelöst.  
+Über die Aktionen können dann weitere Maßnahmen erfolgen (Ablaufplan oder Skript starten, Benachrichtigung, eMail, Steckdose aus- und einschalten usw.).  
 
 ## 2. Voraussetzungen
 
-- IP-Symcon ab Version 8.1  
+- Symcon ab Version 8.1  
 
-## 3. Installation
+## 3. Software-Installation
 
- Über den 'Module-Store' in IPS das Modul 'Variablenüberwachung' hinzufügen.  
-  **Bei kommerzieller Nutzung (z.B. als Errichter oder Integrator) wenden Sie sich bitte an den Autor.**  
+Über den Module Store in Symcon das Modul 'Variablenüberwachung' hinzufügen.  
 
 ![Module-Store](imgs/install.png)  
 
-## 4. Einrichten der Instanzen in IP-Symcon
+## 4. Enthaltende Module
 
-### 1. Variablenüberwachung (single)
+### [Variablenüberwachung (Single)](NoTriggerSingle/README.md)
 
-Unter Instanz hinzufügen ist die Variablenüberwachung unter 'Nall-chan' oder dem Schnellfilter zu finden.  
-Jeweils einmal als Typ Single und Group.  
+Überwacht eine einzelne Variable auf ausbleibende Aktualisierung oder Änderung.  
+
+### [Variablenüberwachung (Group)](NoTriggerGroup/README.md)
+
+Überwacht eine Liste von Variablen. Die Variablen sind ODER verknüpft: Es genügt, dass eine Variable innerhalb der Intervallzeit nicht aktualisiert wurde, um einen Alarm zu erzeugen.  
+
+## 5. Gemeinsame Einstellungen
+
+Dieser Abschnitt gilt für beide Module. Was sich je Modul unterscheidet, steht in der jeweiligen Modul-Dokumentation.  
+
+### 1. Instanz anlegen
+
+Unter `Instanz hinzufügen` ist die Variablenüberwachung unter dem Hersteller 'Nall-chan' oder über den Schnellfilter zu finden.  
+Es gibt die Typen Single und Group.  
 
 ![Instanz erstellen](imgs/create.png)  
 
-Nach dem Anlegen der Instanz ist diese noch entsprechend zu konfigurieren.  
+Nach dem Anlegen ist die Instanz noch zu konfigurieren.  
 
-- Aktiv :  
-  Um die Überwachung zu aktivieren bzw. desaktivieren.  
+### 2. Eigenschaften
 
-- Variable:  
-  Die zu überwachende Variable auswählen.  
+| Eigenschaft                      | Name          | Typ     | Standardwert | Beschreibung                                                                                            |
+| :------------------------------- | :------------ | :------ | :----------- | :------------------------------------------------------------------------------------------------------ |
+| Aktiv                            | Active        | boolean | false        | Aktiviert bzw. deaktiviert die Überwachung.                                                             |
+| Prüfmodus                        | CheckMode     | integer | 0            | `0` = Auf Aktualisierung, `1` = Auf Änderung.                                                           |
+| Intervallzeit                    | Timer         | integer | 0            | Zeit in Sekunden bis zum Alarm, gültig sind 1 bis 599000000. Ein Wert kleiner 1 ergibt den Status 202.  |
+| Statusvariable "STATE" verwenden | HasState      | boolean | true         | Legt die Statusvariable `STATE` an.                                                                     |
+| Mehrfachauslösung                | MultipleAlert | boolean | false        | Wiederholt bei bestehendem Alarm die Aktionen (Single) bzw. führt sie für jede Variable aus (Group).      |
+| Neustart-Verzögerung             | StartUp       | integer | 0            | `0` = keine, `1` = Intervallzeit, `2` = bis Aktualisierung.                                             |
+| Aktionen                         | Actions       | string  | `[]`         | JSON-Liste der Aktionen. Wird am besten im Konfigurationsformular gepflegt.                             |
 
-- Prüfmodus:  
-  Legt fest ob sich der Wert der Variable(n) verändert haben muss, oder ob es reichte das eine Variable aktualisiert wurde auch wenn sich der Wert nicht geändert hat.  
+Zusätzlich hat jedes Modul eine eigene Eigenschaft für die Variable(n), siehe die Modul-Dokumentation.  
 
-- Intervall:  
-  Der Zeitraum in Sekunden in dem sich die Variable(n) nach dem unter Prüfmodus festgelegten Modus geändert haben muss. Wird  dieser Zeitraum überschritten, wird die Statusvariable 'STATE'  gesetzt und/oder das Ziel-Script gestartet. (max. Wert 599000000)  
+**Prüfmodus:**  
+Legt fest, ob sich der Wert der Variable verändert haben muss (`Auf Änderung`) oder ob es reicht, dass die Variable aktualisiert wurde, auch wenn sich der Wert nicht geändert hat (`Auf Aktualisierung`).  
 
-- Statusvariable 'STATE' verwenden:  
-  Hiermit kann eine Statusvariable der Instanz zu/weg geschaltet werden. (z.B. zur Visualisierung oder Abfrage in einem Ablaufplan).  
+**Intervallzeit:**  
+Der Zeitraum, in dem sich die Variable entsprechend dem Prüfmodus geändert haben muss. Wird er überschritten, wird die Statusvariable `STATE` gesetzt und es werden die Aktionen ausgeführt.  
 
-- Neustart-Verzögerung:  
-  Grundsätzlich wird immer ein Alarm ausgelöst, wenn die letzte Änderung/Aktualisierung der zu überwachenden Variable länger her ist als der eingestellte Intervall. Dies kann bei einem Dienst-Neustart zu falschen Meldungen führen.  
-  Beispiele wo keine Verzögerung nötig ist sind z.B. Geräte welche sich nur einmal pro Woche / Monat etc. melden sollten, da es hier sehr unwahrscheinlich ist das ein Neustart genau in diesen Zeitpunkt fällt wo sich die Variable ändern sollte. Hier ist es sogar ungünstig mit einer Verzögerung zu arbeiten, weil dann vielleicht erst nach 10 statt 5 Tagen auffällt dass der Rauchmelder schon lange nicht mehr sendet.  
+**Neustart-Verzögerung:**  
+Grundsätzlich wird ein Alarm ausgelöst, wenn die letzte Änderung bzw. Aktualisierung der Variable länger her ist als die Intervallzeit. Das kann nach einem Neustart von Symcon zu falschen Meldungen führen.  
 
-  Bei z.B. 1-Wire/ModBus Geräten und anderen Instanzen welche IPS mit einem internen Timer ausließt, sollte die Verzögerung auf Intervall stehen. Somit hat IPS beim starten erst mal Zeit die Geräte abzufragen bzw. die Daten zu lesen, bevor es zu einen Alarm kommt.  
-  (IPS-Neustart 30 Sekunden, letzter Wert vor Neustart ist 0sek, Intervall ist 5 Sekunden. => Startet IPS, gibt es ohne eingestellter Verzögerung gleich einen Alarm, da der letzte Wert vor über 30 Sekunden gelesen wurde und somit größer als der eingestellte Intervall von 5 Sekunden ist.)  
-  Die Verzögerung 'bis Aktualisierung' sollte für Geräte genutzt werden, wo man nicht genau weiß wann Sie nach einen Neustart wieder mit IPS kommunizieren. Die Überwachung und somit die Intervall-Zeit beginnt erst, wenn die Variable geändert/aktualisiert wurde.  
-  Dies birgt aber auch ein Risiko: Sollte nach dem Neustart die Variable nie geändert/aktualisiert werden, wird auch nie ein Alarm erzeugt.  
+- `keine`: Für Geräte, die sich nur selten melden (z. B. einmal pro Woche oder Monat). Es ist sehr unwahrscheinlich, dass ein Neustart genau in den Zeitpunkt fällt, an dem sich die Variable ändern sollte. Eine Verzögerung wäre hier sogar ungünstig, weil dann vielleicht erst nach 10 statt nach 5 Tagen auffällt, dass ein Rauchmelder nicht mehr sendet.  
+- `Intervallzeit`: Für Geräte, die Symcon mit einem internen Timer abfragt (z. B. 1-Wire oder Modbus). Symcon hat nach dem Start dann die Zeit einer Intervallzeit, die Daten zu lesen, bevor es zu einem Alarm kommt. Beispiel: Der Neustart dauert 30 Sekunden, der letzte Wert vor dem Neustart ist älter und die Intervallzeit beträgt 5 Sekunden. Ohne Verzögerung gäbe es sofort nach dem Start einen Alarm.  
+- `bis Aktualisierung`: Für Geräte, bei denen unklar ist, wann sie nach einem Neustart wieder mit Symcon kommunizieren. Die Überwachung beginnt erst, wenn die Variable geändert bzw. aktualisiert wurde. Wird sie nach dem Neustart nie aktualisiert, wird auch nie ein Alarm erzeugt.  
 
-- Mehrfachauslösung:  
-  Normalerweise wird nur beim Übergang von Ruhe/Alarm und Alarm/Ruhe die eigene Statusvariable gesetzt und alle Aktionen gestartet.  
-  Wird die Mehrfachauslösung aktiviert, werden auch bei Updates von Ruhe/Ruhe und Alarm/Alarm alle Aktionen ausgelöst.  
+### 3. Statusvariable STATE
 
-![Konfiguration Single](imgs/conf1.png)  
+Wenn aktiviert, legt die Instanz die boolesche Statusvariable `STATE` mit dem Profil `~Alert` an. `true` (Alarm) bedeutet, dass die Überwachung ausgelöst hat, `false` (OK) bedeutet Ruhe. Sie kann z. B. in der Visualisierung oder in einem Ablaufplan abgefragt werden.  
 
-### 2. Variablenüberwachung (group)
+Die Variable `STATE` darf nicht selbst überwacht werden (Status 204).  
 
-Alle zu überwachenden Variablen sind immer ODER verknüpft, es reicht also wenn Eine sich nicht innerhalb der Intervallzeit ändert/aktualisiert um eine Alarm-Meldung zu generieren. Im Umkehrschluss heißt dies dass die Ruhemeldung nur auslöst, wenn alle überwachten Variablen sich innerhalb der Intervallzeit ändert/aktualisiert haben.  
+### 4. Aktionen
 
-Die Konfiguration und die Funktion sind ähnlich. Folgende Einstellungen unterscheiden sich:
+Im Bereich `Aktionen` werden die Aktionen hinterlegt, die bei einem Alarm oder einer Ruhemeldung ausgeführt werden sollen.  
 
-- Variable:  
-  In der Liste die zu überwachenden Variablen auswählen.  
+- Je Aktion wird festgelegt, ob sie `Immer`, `Bei Auslösung` (Alarm) oder `Bei Rücksetzen` (Ruhe) ausgeführt wird.  
+- Zusätzlich kann eine Bedingung angegeben werden, die das Ausführen der Aktion erlaubt oder verhindert.  
+- Parameter, die in der Aktion selbst eingetragen sind, überschreiben die Werte, die das Modul übergibt (seit Version 2.82). So ersetzt z. B. ein eingetragenes `PARENT` den vom Modul übergebenen Wert.  
 
-- Statusvariable 'STATE' verwenden:  
-  Der Zustand der Variable immer eine ODER Verknüpfung auf die Alarmmeldungen
-  Somit wird die Variable 'true' sobald eine Variable einen Alarm auslöst und 'false' wenn alle Variablen keinen Alarm mehr auslösen.  
+Bei der Aktion `Führe Automation aus` stehen im Ziel-Skript folgende Einträge im Array `$_IPS` zur Verfügung:  
 
-- Mehrfachauslösung:  
-  Wird die Mehrfachauslösung aktiviert, werden für jede überwachte Variable der Übergang Ruhe/Alarm und Alarm/Ruhe die Aktionen ausgelöst.  
-  Wird die Mehrfachauslösung deaktiviert, wird nur der erste Alarm und die letzte Ruhemeldung zum auslösen der Aktionen benutzt.  
+| Index    | Typ     | Beschreibung                                                          |
+| :------- | :------ | :-------------------------------------------------------------------- |
+| VALUE    | boolean | Aktueller Zustand: `true` = Alarm, `false` = Ruhe.                    |
+| OLDVALUE | boolean | Vorheriger Zustand.                                                   |
+| VARIABLE | integer | ID der Variable, welche die Auslösung verursacht hat.                 |
+| EVENT    | integer | Instanz-ID der auslösenden Variablenüberwachung.                      |
+| PARENT   | integer | Instanz-ID der auslösenden Variablenüberwachung (veränderbar, s. o.). |
+| SENDER   | string  | Fester Text `NoTrigger` (veränderbar, s. o.).                         |
 
-   ![Konfiguration Group](imgs/conf2.png)  
-
-## 5. Aktionen konfigurieren
-
-   Hier werden die gewünschten Aktionen hinterlegt, welche ausgeführt werden sollen.  
-   Bei jeder Aktion kann noch ausgewählt werden ob sie 'Bei Auslösung', 'Bei Rücksetzen' oder 'immer' ausgeführt werden soll.  
-   Zusätzlich können Bedingungen angegeben werden, welche das ausführen einer Aktion erlauben oder verhindern.  
-   Für Aktionen werden entsprechende Parameter übergeben, welche z.B. bei 'Führe Automation aus' in einem PHP-Script zur Verfügung stehen.  
-
-## 6. Variablen im PHP-Script bei 'Führe Automation aus'
-
- Folgende Felder im Array der PHP-Variable $_IPS stehen im Ziel-Script zur Verfügung:  
-
-|  Index   |   Typ   |                       Beschreibung                       |
-| :------: | :-----: | :------------------------------------------------------: |
-|  VALUE   | boolean | Aktueller Status wobei True = Alarm und False = Ruhe ist |
-| OLDVALUE | boolean |                     vorheriger Wert                      |
-|  EVENT   | integer |     Instanz ID der auslösenden Variablenüberwachung      |
-| VARIABLE | integer |   ID der Variable welche die Auslösung verursacht hat    |
-|  SENDER  | string  |                  'NoTrigger' FixString                   |
-
- Ein PHP-Script sollte immer den Wert `VALUE` abfragen, damit unterschieden werden kann ob es sich um eine Alarm-Meldung oder Ruhe-Meldung handelt, falls bei `Auslösendes Ereignis` `immer` eingestellt wurde:  
+Ein Skript sollte immer `VALUE` abfragen, damit zwischen Alarm und Ruhemeldung unterschieden werden kann, falls die Aktion bei `Immer` ausgeführt wird:  
 
 ```php
-if ($_IPS['VALUE'])
-{
-   // Alarm wurde ausgelöst
+if ($_IPS['VALUE']) {
+    // Alarm wurde ausgelöst
 } else {
-   // Ruhemeldung nach Alarm
+    // Ruhemeldung nach Alarm
 }
 ```
 
-## 7. Anhang
+### 5. Statuscodes
+
+| Code | Bedeutung                |
+| :--- | :----------------------- |
+| 102  | Überwachung aktiv.       |
+| 104  | Überwachung inaktiv.     |
+| 202  | Intervallzeit kleiner 1. |
+
+Weitere Codes (203 bis 205) unterscheiden sich je Modul, siehe die Modul-Dokumentation.  
+
+## 6. Anhang
 
 ### 1. Danksagung
 
- Idee von MCS-51 mit dem IPSLibrary-Modul IPS-Health welche nie offiziell Verbreitet wurde.  
- Umsetzung von Nall-chan als natives IPS-Modul für IPS ab Version 3.1.  
+Idee von MCS-51 mit dem IPSLibrary-Modul IPS-Health, welches nie offiziell verbreitet wurde.  
+Umsetzung von Nall-chan als natives IPS-Modul für IPS ab Version 3.1.  
 
 ### 2. GUID der Module
 
-|            Instanz            |                  GUID                  |
-| :---------------------------: | :------------------------------------: |
+| Instanz                       | GUID                                   |
+| :---------------------------- | :------------------------------------- |
 | Variablenüberwachung (Single) | {BACCE313-C8F2-4189-B128-74A6888DAD21} |
 | Variablenüberwachung (Group)  | {28198BA1-3563-4C85-81AE-8176B53589B8} |
 
-### 3. Parameter der Instanzen
+### 3. Changelog  
 
-**Eigenschaften von Variablenüberwachung (Single):**  
+**Version 2.83:**  
 
-| Eigenschaft   |   Typ   | Standardwert | Funktion                                                                  |
-| :------------ | :-----: | :----------: | :------------------------------------------------------------------------ |
-| Active        | boolean |    false     | Aktivieren / Deaktivieren der Überwachung                                 |
-| VarID         | integer |      0       | Variable welche überwacht werden soll                                     |
-| CheckMode     | integer |      0       | Überwachung auf Aktualisierung (0) oder Änderung (1)                      |
-| Timer         | integer |      0       | Zeit in Sek bis zum Auslösen eines Alarm                                  |
-| HasState      | boolean |     true     | Variable 'STATE' anlegen                                                  |
-| StartUp       | integer |      0       | Neustart-Verzögerung 0 = keine, 1 = Intervallzeit, 2 = bis Aktualisierung |
-| MultipleAlert | boolean |    false     | Mehrfachauslösung                                                         |
-| Actions       | string  |      []      | JSON-String mit Daten der zu startenden Aktionen                          |
+**Geändertes Verhalten**  
 
-**Eigenschaften von Variablenüberwachung (Group):**  
+- Variablenüberwachung (Single): Wird die überwachte Variable gelöscht, bleibt die Konfiguration unverändert. Die Instanz zeigt den Status 205 `Variable existiert nicht.`, die Variable muss neu ausgewählt werden.  
+- Variablenüberwachung (Group): Beim Deaktivieren der Instanz werden offene Alarme zurückgesetzt und die Statusvariable `STATE` auf `false` gesetzt. Es werden dabei keine Aktionen ausgeführt.  
 
-| Eigenschaft   |   Typ   | Standardwert | Funktion                                                                  |
-| :------------ | :-----: | :----------: | :------------------------------------------------------------------------ |
-| Active        | boolean |    false     | Aktivieren / Deaktivieren der Überwachung                                 |
-| Variables     | string  |      []      | JSON-String mit Daten der zu überwachenden Variablen                      |
-| CheckMode     | integer |      0       | Überwachung auf Aktualisierung (0) oder Änderung (1)                      |
-| Timer         | integer |      0       | Zeit in Sek bis zum Auslösen eines Alarm                                  |
-| HasState      | boolean |     true     | Variable 'STATE' anlegen                                                  |
-| StartUp       | integer |      0       | Neustart-Verzögerung 0 = keine, 1 = Intervallzeit, 2 = bis Aktualisierung |
-| MultipleAlert | boolean |    false     | Mehrfachauslösung                                                         |
-| Actions       | string  |      []      | JSON-String mit Daten der zu startenden Aktionen                          |
+**Fehlerbehebungen**  
 
-### 4. Changelog  
+- Variablenüberwachung (Group): Der Fehler `Eigene Status Variable in der Variablen Liste.` (Status 204) wurde nicht erkannt, wenn die Statusvariable der erste Eintrag der Liste war.  
+- Neustart-Verzögerung `bis Aktualisierung`: Nach einem Start von Symcon wurde die überwachte Variable nicht registriert (Single) bzw. der Status nicht gesetzt (Group). Die Überwachung beginnt jetzt wie beschrieben mit der ersten Aktualisierung.  
+- Fehlermeldungen bei ungültigen Aufrufen werden übersetzt ausgegeben.  
+
+**Version 2.82:**  
+
+- Parameter, die in einer Aktion eingetragen sind, überschreiben jetzt die vom Modul übergebenen Werte (z. B. `PARENT`, `SENDER`).  
 
 **Version 2.81:**  
 
@@ -260,7 +249,7 @@ if ($_IPS['VALUE'])
 
 - Erstes internes Release mit Gruppenüberwachung  
 
-### 5. Spenden  
+### 4. Spenden  
   
   Die Library ist für die nicht kommerzielle Nutzung kostenlos, Schenkungen als Unterstützung für den Autor werden hier akzeptiert:  
 
@@ -270,6 +259,6 @@ if ($_IPS['VALUE'])
   Wunschliste:  
 [![Wunschliste](https://img.shields.io/badge/Wunschliste-Amazon-ff69fb.svg)](https://www.amazon.de/hz/wishlist/ls/YU4AI9AQT9F?ref_=wl_share)  
 
-## 8. Lizenz  
+## 7. Lizenz  
 
-[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)  
+[Custom NC-SA](LICENSE)  

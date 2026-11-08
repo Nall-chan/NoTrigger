@@ -8,11 +8,18 @@ declare(strict_types=1);
  * @package       NoTrigger
  * @file          module.php
  * @author        Michael Tröger <micha@nall-chan.net>
- * @copyright     2025 Michael Tröger
- * @license       https://creativecommons.org/licenses/by-nc-sa/4.0/ CC BY-NC-SA 4.0
- * @version       2.82
+ * @copyright     2015-2026 Michael Tröger
+ * @license       Custom Non-Commercial Share-Alike License (see LICENSE)
+ * @version       2.83
  *
  */
+
+require_once __DIR__ . '/NoTriggerConstants.php';
+
+use NoTrigger\Ident;
+use NoTrigger\Property;
+use NoTrigger\Timer;
+use NoTrigger\Variables;
 
 eval('declare(strict_types=1);namespace NoTrigger {?>' . file_get_contents(__DIR__ . '/helper/VariableHelper.php') . '}');
 eval('declare(strict_types=1);namespace NoTrigger {?>' . file_get_contents(__DIR__ . '/helper/BufferHelper.php') . '}');
@@ -23,12 +30,10 @@ eval('declare(strict_types=1);namespace NoTrigger {?>' . file_get_contents(__DIR
  * Erweitert IPSModule.
  *
  * @author        Michael Tröger <micha@nall-chan.net>
- * @copyright     2025 Michael Tröger
- * @license       https://creativecommons.org/licenses/by-nc-sa/4.0/ CC BY-NC-SA 4.0
+ * @copyright     2015-2026 Michael Tröger
+ * @license       Custom Non-Commercial Share-Alike License (see LICENSE)
  *
- * @version       2.82
- *
- * @example <b>Ohne</b>
+ * @version       2.83
  *
  * @method bool SendDebug(string $Message, mixed $Data, int $Format)
  * @method int FindIDForIdent(string $Ident)
@@ -38,6 +43,7 @@ class NoTriggerBase extends IPSModuleStrict
     use \NoTrigger\VariableHelper;
     use \NoTrigger\BufferHelper;
     use \NoTrigger\DebugHelper;
+
     /**
      * Interne Funktion des SDK.
      */
@@ -45,31 +51,49 @@ class NoTriggerBase extends IPSModuleStrict
     {
         parent::Create();
 
-        $this->RegisterPropertyBoolean('Active', false);
-        $this->RegisterPropertyBoolean('MultipleAlert', false);
-        $this->RegisterPropertyInteger('Timer', 0);
-        $this->RegisterPropertyBoolean('HasState', true);
-        $this->RegisterPropertyInteger('StartUp', 0);
-        $this->RegisterPropertyInteger('CheckMode', 0);
-        $this->RegisterPropertyString('Actions', json_encode([]));
+        $this->RegisterPropertyBoolean(Property::Active, false);
+        $this->RegisterPropertyBoolean(Property::MultipleAlert, false);
+        $this->RegisterPropertyInteger(Property::Timer, 0);
+        $this->RegisterPropertyBoolean(Property::HasState, true);
+        $this->RegisterPropertyInteger(Property::StartUp, 0);
+        $this->RegisterPropertyInteger(Property::CheckMode, 0);
+        $this->RegisterPropertyString(Property::Actions, json_encode([]));
 
-        $this->RegisterTimer('NoTrigger', 0, 'NT_TimerFire($_IPS["TARGET"]); ');
+        $this->RegisterTimer(Timer::NoTrigger, 0, 'NT_TimerFire($_IPS["TARGET"]); ');
     }
 
+    /**
+     * Interne Funktion des SDK. Führt die Aktionen aus.
+     *
+     * @param string $Ident Ident der Aktion.
+     * @param mixed  $Value Serialisierte Alarmdaten bei 'RunActions'.
+     */
     public function RequestAction(string $Ident, mixed $Value): void
     {
         switch ($Ident) {
-            case 'RunActions':
-                $this->RunActions(unserialize($Value));
+            case Ident::RunActions:
+                $AlarmData = unserialize($Value, ['allowed_classes' => false]);
+                if (!is_array($AlarmData)) {
+                    echo $this->Translate('Invalid data.') . PHP_EOL;
+                    return;
+                }
+                $this->RunActions($AlarmData);
                 return;
         }
-        trigger_error($this->Translate('Invalid Ident.'), E_USER_NOTICE);
+        echo $this->Translate('Invalid Ident.') . PHP_EOL;
     }
 
+    /**
+     * Interne Funktion des SDK. Überführt alte Konfigurationen.
+     *
+     * @param string $JSONData Alte Konfiguration als JSON.
+     *
+     * @return string Neue Konfiguration als JSON.
+     */
     public function Migrate(string $JSONData): string
     {
         $Data = json_decode($JSONData);
-        if (property_exists($Data->configuration, 'ScriptID')) {
+        if (property_exists($Data->configuration, Property::ScriptID)) {
             $ScriptID = $Data->configuration->ScriptID;
             if (IPS_ScriptExists($ScriptID)) {
                 $Action = [
@@ -90,47 +114,15 @@ class NoTriggerBase extends IPSModuleStrict
                 $this->SendDebug('Migrate Action', $Action, 0);
                 $this->LogMessage('Migrated Action:' . json_encode($Action), KL_MESSAGE);
             }
-            if (IPS_GetInstance($this->InstanceID)['ModuleInfo']['ModuleID'] == '{28198BA1-3563-4C85-81AE-8176B53589B8}') {
-                // Müssen bei Group noch die Links einmalig konvertiert werden?
-                $HasChanged = false;
-                if ($Data->configuration->Variables == '[]') {
-                    $Variables = [];
-                    $Links = IPS_GetChildrenIDs($this->InstanceID);
-                    foreach ($Links as $Link) {
-                        $Objekt = IPS_GetObject($Link);
-                        if ($Objekt['ObjectType'] != OBJECTTYPE_LINK) {
-                            continue;
-                        }
-                        $Target = @IPS_GetObject(IPS_GetLink($Link)['TargetID']);
-                        if ($Target === false) {
-                            continue;
-                        }
-                        if ($Target['ObjectType'] != OBJECTTYPE_VARIABLE) {
-                            continue;
-                        }
-                        if (!in_array($Target['ObjectID'], $Variables)) {
-                            //zur Liste hinzufügen
-                            $Variables[] = ['VariableID'=> $Target['ObjectID']];
-                        }
-                        $this->SendDebug('Migrate Link', $Link, 0);
-                        $this->LogMessage('Migrated Link:' . $Link, KL_MESSAGE);
-                        $this->SendDebug('Migrate Variable', $Target['ObjectID'], 0);
-                        $this->LogMessage('Migrated Variable:' . $Target['ObjectID'], KL_MESSAGE);
-                        IPS_DeleteLink($Link);
-                        $HasChanged = true;
-                    }
-                    if ($HasChanged) {
-                        $Data->configuration->Variables = json_encode($Variables);
-                        $this->SendDebug('Migrate', json_encode($Data), 0);
-                        $this->LogMessage('Migrated settings:' . json_encode($Data), KL_MESSAGE);
-                    }
-                }
-            }
         }
-        $Actions = json_decode($Data->configuration->Actions, true);
+        $Actions = [];
+        if (property_exists($Data->configuration, Property::Actions)) {
+            $Actions = json_decode($Data->configuration->Actions, true) ?? [];
+        }
         foreach ($Actions as &$Action) {
             $Action['condition'] = $Action['condition'] ?? '[]';
         }
+        unset($Action);
         $Data->configuration->Actions = json_encode($Actions);
         return json_encode($Data);
     }
@@ -142,11 +134,11 @@ class NoTriggerBase extends IPSModuleStrict
      */
     protected function SetStateVar(bool $NewState): void
     {
-        if ($this->ReadPropertyBoolean('HasState')) {
-            if (!IPS_VariableExists($this->FindIDForIdent('STATE'))) {
-                $this->MaintainVariable('STATE', 'STATE', VARIABLETYPE_BOOLEAN, '~Alert', 0, true);
+        if ($this->ReadPropertyBoolean(Property::HasState)) {
+            if (!IPS_VariableExists($this->FindIDForIdent(Variables::State))) {
+                $this->MaintainVariable(Variables::State, 'STATE', VARIABLETYPE_BOOLEAN, '~Alert', 0, true);
             }
-            $this->SetValue('STATE', $NewState);
+            $this->SetValue(Variables::State, $NewState);
         }
     }
 
@@ -183,6 +175,13 @@ class NoTriggerBase extends IPSModuleStrict
         $this->RegisterReference($VarId);
     }
 
+    /**
+     * Startet die Aktionen asynchron über ein Skript (RequestAction 'RunActions').
+     *
+     * @param int  $IPSVarID  ID der auslösenden Variable.
+     * @param bool $NewState  Neuer Zustand (true = Alarm, false = Ruhe).
+     * @param bool $OldState  Vorheriger Zustand.
+     */
     protected function DoAction(int $IPSVarID, bool $NewState, bool $OldState): void
     {
         $AlarmData['VALUE'] = $NewState;
@@ -191,12 +190,18 @@ class NoTriggerBase extends IPSModuleStrict
         $AlarmData['SENDER'] = 'NoTrigger';
         $AlarmData['PARENT'] = $this->InstanceID;
         $AlarmData['EVENT'] = $this->InstanceID;
-        IPS_RunScriptText('IPS_RequestAction(' . $this->InstanceID . ',\'RunActions\',\'' . serialize($AlarmData) . '\');');
+        IPS_RunScriptText('IPS_RequestAction(' . $this->InstanceID . ',' . var_export(Ident::RunActions, true) . ',' . var_export(serialize($AlarmData), true) . ');');
     }
 
+    /**
+     * Führt die konfigurierten Aktionen aus, welche zum Ereignis und zur Bedingung passen.
+     * Parameter der Aktion überschreiben dabei die Alarmdaten.
+     *
+     * @param array $AlarmData Alarmdaten (VALUE, OLDVALUE, VARIABLE, SENDER, PARENT, EVENT).
+     */
     protected function RunActions(array $AlarmData): void
     {
-        $Actions = json_decode($this->ReadPropertyString('Actions'), true);
+        $Actions = json_decode($this->ReadPropertyString(Property::Actions), true);
         if (count($Actions) == 0) {
             return;
         }

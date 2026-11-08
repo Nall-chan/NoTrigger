@@ -25,6 +25,9 @@
             "Timer to small.": "Timer darf nicht kleiner 1 sein.",
             "Variable must be set.": "Variable muß gesetzt sein.",
             "Variable invalid.": "Variable darf nicht auf sich selbst zeigen.",
+            "Variable does not exist.": "Variable existiert nicht.",
+            "Invalid Ident.": "Ungültiger Ident.",
+            "Invalid data.": "Ungültige Daten.",
             "This module is free for non-commercial use,\r\nDonations in support of the author are accepted here:": "Dieses Modul ist für die nicht kommerzielle Nutzung kostenlos,\r\nSchenkungen als Unterstützung für den Autor werden hier akzeptiert:"
         }
     }

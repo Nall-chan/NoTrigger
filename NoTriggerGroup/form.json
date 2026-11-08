@@ -172,11 +172,6 @@
             "caption": "Watchdog inactive."
         },
         {
-            "code": 105,
-            "icon": "active",
-            "caption": "Invalid object in link."
-        },
-        {
             "code": 202,
             "icon": "error",
             "caption": "Timer to small."

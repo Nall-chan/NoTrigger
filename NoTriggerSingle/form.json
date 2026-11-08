@@ -166,7 +166,12 @@
         {
             "code": 204,
             "icon": "error",
-            "caption": "Variable invalid"
+            "caption": "Variable invalid."
+        },
+        {
+            "code": 205,
+            "icon": "error",
+            "caption": "Variable does not exist."
         }
     ],
     "actions": [

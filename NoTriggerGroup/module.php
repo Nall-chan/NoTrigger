@@ -8,24 +8,27 @@ declare(strict_types=1);
  * @package       NoTrigger
  * @file          module.php
  * @author        Michael Tröger <micha@nall-chan.net>
- * @copyright     2025 Michael Tröger
- * @license       https://creativecommons.org/licenses/by-nc-sa/4.0/ CC BY-NC-SA 4.0
- * @version       2.82
+ * @copyright     2015-2026 Michael Tröger
+ * @license       Custom Non-Commercial Share-Alike License (see LICENSE)
+ * @version       2.83
  *
  */
 eval('declare(strict_types=1);namespace NoTrigger {?>' . file_get_contents(__DIR__ . '/../libs/helper/SemaphoreHelper.php') . '}');
 require_once __DIR__ . '/../libs/NoTriggerBase.php';
 
+use NoTrigger\Property;
+use NoTrigger\Status;
+use NoTrigger\Timer;
+use NoTrigger\Variables;
+
 /**
  * TNoTriggerVar ist eine Klasse welche die Daten einer überwachten Variable enthält.
  *
  * @author        Michael Tröger <micha@nall-chan.net>
- * @copyright     2025 Michael Tröger
- * @license       https://creativecommons.org/licenses/by-nc-sa/4.0/ CC BY-NC-SA 4.0
+ * @copyright     2015-2026 Michael Tröger
+ * @license       Custom Non-Commercial Share-Alike License (see LICENSE)
  *
- * @version       2.82
- *
- * @example <b>Ohne</b>
+ * @version       2.83
  */
 class TNoTriggerVar
 {
@@ -62,12 +65,10 @@ class TNoTriggerVar
  * TNoTriggerVarList ist eine Klasse welche die Daten aller überwachten Variablen enthält.
  *
  * @author        Michael Tröger <micha@nall-chan.net>
- * @copyright     2025 Michael Tröger
- * @license       https://creativecommons.org/licenses/by-nc-sa/4.0/ CC BY-NC-SA 4.0
+ * @copyright     2015-2026 Michael Tröger
+ * @license       Custom Non-Commercial Share-Alike License (see LICENSE)
  *
- * @version       2.82
- *
- * @example <b>Ohne</b>
+ * @version       2.83
  */
 class TNoTriggerVarList
 {
@@ -141,15 +142,13 @@ class TNoTriggerVarList
  * Erweitert NoTriggerBase.
  *
  * @author        Michael Tröger <micha@nall-chan.net>
- * @copyright     2025 Michael Tröger
- * @license       https://creativecommons.org/licenses/by-nc-sa/4.0/ CC BY-NC-SA 4.0
+ * @copyright     2015-2026 Michael Tröger
+ * @license       Custom Non-Commercial Share-Alike License (see LICENSE)
  *
- * @version       2.82
- *
- * @example <b>Ohne</b>
+ * @version       2.83
  *
  * @property int $Alerts Anzahl der Alarme
- * @property int $ActiveVarID Anzahl der aktiven Vars
+ * @property int $ActiveVarID IPS-ID der Variable, welche aktuell den Timer steuert
  * @property TNoTriggerVarList $NoTriggerVarList Liste mit allen Variablen
  * @method bool lock(string $ident)
  * @method void unlock(string $ident)
@@ -159,26 +158,31 @@ class NoTriggerGroup extends NoTriggerBase
     use \NoTrigger\Semaphore;
 
     /**
-     * Interne Funktion des SDK.
+     * Interne Funktion des SDK. Registriert Eigenschaften und initialisiert den Laufzeitzustand.
      */
     public function Create(): void
     {
         parent::Create();
-        $this->RegisterPropertyString('Variables', json_encode([]));
+        $this->RegisterPropertyString(Property::Variables, json_encode([]));
         $this->Alerts = 0;
         $this->ActiveVarID = 0;
         $this->NoTriggerVarList = new TNoTriggerVarList();
     }
 
     /**
-     * Interne Funktion des SDK.
+     * Interne Funktion des SDK. Verarbeitet Nachrichten (Kernel-Start, Variable aktualisiert oder gelöscht).
+     *
+     * @param int   $TimeStamp Zeitstempel der Nachricht.
+     * @param int   $SenderID  ID des Senders (z. B. der überwachten Variable).
+     * @param int   $Message   Nachrichten-ID (IPS_KERNELSTARTED, VM_UPDATE, VM_DELETE).
+     * @param array $Data      Nachrichtendaten (bei VM_UPDATE: [Wert, geändert, alter Wert]).
      */
     public function MessageSink(int $TimeStamp, int $SenderID, int $Message, array $Data): void
     {
         switch ($Message) {
             case IPS_KERNELSTARTED:
                 $this->GetAllTargets();
-                switch ($this->ReadPropertyInteger('StartUp')) {
+                switch ($this->ReadPropertyInteger(Property::StartUp)) {
                     case 0:
                         if ($this->CheckConfig()) {
                             $this->StartTimer();
@@ -186,8 +190,11 @@ class NoTriggerGroup extends NoTriggerBase
                         break;
                     case 1:
                         if ($this->CheckConfig()) {
-                            $this->SetTimerInterval('NoTrigger', $this->ReadPropertyInteger('Timer') * 1000);
+                            $this->SetTimerInterval(Timer::NoTrigger, $this->ReadPropertyInteger(Property::Timer) * 1000);
                         }
+                        break;
+                    case 2: // bis Aktualisierung: Überwachung registrieren, der Timer startet erst mit der nächsten Aktualisierung
+                        $this->CheckConfig();
                         break;
                 }
                 $this->UnregisterMessage(0, IPS_KERNELSTARTED);
@@ -202,7 +209,7 @@ class NoTriggerGroup extends NoTriggerBase
                     return;
                 }
                 $NoTriggerVar = $TriggerVarList->Get($Index);
-                if ($NoTriggerVar->Alert && (($Data[1] == true) || ($this->ReadPropertyInteger('CheckMode') == 0))) {
+                if ($NoTriggerVar->Alert && (($Data[1] === true) || ($this->ReadPropertyInteger(Property::CheckMode) == 0))) {
                     $TriggerVarList->Items[$Index]->Alert = false;
                     $this->NoTriggerVarList = $TriggerVarList;
                     $this->Alerts--;
@@ -210,7 +217,7 @@ class NoTriggerGroup extends NoTriggerBase
                         $this->SetStateVar(false);
                         $this->DoAction($NoTriggerVar->VarId, false, true);
                     } else { // noch mehr in Alarm, also kein state setzen und...
-                        if ($this->ReadPropertyBoolean('MultipleAlert')) { //bei mehrfach auch ruhe sende
+                        if ($this->ReadPropertyBoolean(Property::MultipleAlert)) { //bei mehrfach auch ruhe sende
                             $this->DoAction($NoTriggerVar->VarId, false, true);
                         }
                     }
@@ -218,7 +225,7 @@ class NoTriggerGroup extends NoTriggerBase
                 $this->unlock('NoTriggerVarList');
                 // Var das die aktive Var für den Timer ? Dann Timer neu berechnen
                 $ActiveVarID = $this->ActiveVarID;
-                if ((($SenderID == $ActiveVarID) || ($ActiveVarID == 0)) && (($Data[1] === true) || ($this->ReadPropertyInteger('CheckMode') == 0))) { //Update von Var welche gerade den Timer steuert
+                if ((($SenderID == $ActiveVarID) || ($ActiveVarID == 0)) && (($Data[1] === true) || ($this->ReadPropertyInteger(Property::CheckMode) == 0))) { //Update von Var welche gerade den Timer steuert
                     $this->StartTimer();         // neue Var für timer festlegen und timer starten
                 }
                 break;
@@ -241,7 +248,7 @@ class NoTriggerGroup extends NoTriggerBase
                         $this->SetStateVar(false);
                         $this->DoAction($NoTriggerVar->VarId, false, true);
                     } else { // noch mehr in Alarm, also kein state setzen und...
-                        if ($this->ReadPropertyBoolean('MultipleAlert')) { //bei mehrfach auch ruhe sende
+                        if ($this->ReadPropertyBoolean(Property::MultipleAlert)) { //bei mehrfach auch ruhe sende
                             $this->DoAction($NoTriggerVar->VarId, false, true);
                         }
                     }
@@ -251,7 +258,7 @@ class NoTriggerGroup extends NoTriggerBase
                 $this->unlock('NoTriggerVarList');
                 if (count($TriggerVarList->Items) == 0) {
                     $this->ActiveVarID = 0;
-                    $this->SetStatus(IS_EBASE + 3);
+                    $this->SetStatus(Status::NoVariable);
                     $this->StopTimer();
                     return;
                 }
@@ -264,7 +271,7 @@ class NoTriggerGroup extends NoTriggerBase
     }
 
     /**
-     * Interne Funktion des SDK.
+     * Interne Funktion des SDK. Wendet die Konfiguration an, prüft sie und startet den Timer.
      */
     public function ApplyChanges(): void
     {
@@ -272,7 +279,7 @@ class NoTriggerGroup extends NoTriggerBase
         $this->RegisterMessage($this->InstanceID, OM_CHILDREMOVED);
         parent::ApplyChanges();
 
-        $this->MaintainVariable('STATE', 'STATE', VARIABLETYPE_BOOLEAN, '~Alert', 0, $this->ReadPropertyBoolean('HasState'));
+        $this->MaintainVariable(Variables::State, 'STATE', VARIABLETYPE_BOOLEAN, '~Alert', 0, $this->ReadPropertyBoolean(Property::HasState));
         if (IPS_GetKernelRunlevel() != KR_READY) {
             $this->RegisterMessage(0, IPS_KERNELSTARTED);
             return;
@@ -286,7 +293,8 @@ class NoTriggerGroup extends NoTriggerBase
     }
 
     /**
-     * Timer abgelaufen Alarm wird erzeugt.
+     * Wird vom Timer aufgerufen (Intervallzeit abgelaufen): Löst den Alarm aus.
+     * Ist öffentlich, weil der Timer die Funktion über das Modulpräfix aufruft, und nicht für Anwender gedacht.
      */
     public function TimerFire(): void
     {
@@ -298,7 +306,7 @@ class NoTriggerGroup extends NoTriggerBase
             $this->SetStateVar(true);
             $this->DoAction($this->ActiveVarID, true, false);
         } else {
-            if ($this->ReadPropertyBoolean('MultipleAlert')) {
+            if ($this->ReadPropertyBoolean(Property::MultipleAlert)) {
                 $this->DoAction($this->ActiveVarID, true, false);
             }
         }
@@ -325,18 +333,18 @@ class NoTriggerGroup extends NoTriggerBase
     private function CheckConfig(): bool
     {
         $Result = true;
-        if ($this->ReadPropertyBoolean('Active')) {
-            if ($this->ReadPropertyInteger('Timer') < 1) {
-                $this->SetStatus(IS_EBASE + 2); //Error Timer is Zero
+        if ($this->ReadPropertyBoolean(Property::Active)) {
+            if ($this->ReadPropertyInteger(Property::Timer) < 1) {
+                $this->SetStatus(Status::TimerTooSmall); //Error Timer is Zero
                 $Result = false;
             }
             if (count($this->NoTriggerVarList->Items) == 0) {
-                $this->SetStatus(IS_EBASE + 3); // kein Variablen in der Liste
+                $this->SetStatus(Status::NoVariable); // kein Variablen in der Liste
                 $Result = false;
             } else {
-                if ($this->ReadPropertyBoolean('HasState')) {
-                    if ($this->NoTriggerVarList->IndexOfVarID($this->FindIDForIdent('STATE'))) {
-                        $this->SetStatus(IS_EBASE + 4); //State ist in der Liste
+                if ($this->ReadPropertyBoolean(Property::HasState)) {
+                    if ($this->NoTriggerVarList->IndexOfVarID($this->FindIDForIdent(Variables::State)) !== false) {
+                        $this->SetStatus(Status::VariableIsSelf); //State ist in der Liste
                         $Result = false;
                     }
                 }
@@ -374,14 +382,14 @@ class NoTriggerGroup extends NoTriggerBase
             $Variable = IPS_GetVariable($IPSVars->VarId);
             $TestTime = $Variable['VariableUpdated'];
 
-            if (($TestTime + $this->ReadPropertyInteger('Timer')) < $NowTime) { //alarm da in vergangenheit
+            if (($TestTime + $this->ReadPropertyInteger(Property::Timer)) < $NowTime) { //alarm da in vergangenheit
                 $TriggerVarList->Items[$i]->Alert = true;
 
                 if ($this->Alerts == 0) {
                     $this->SetStateVar(true);
                     $this->DoAction($IPSVars->VarId, true, false);
                 } else {
-                    if ($this->ReadPropertyBoolean('MultipleAlert')) {
+                    if ($this->ReadPropertyBoolean(Property::MultipleAlert)) {
                         $this->DoAction($IPSVars->VarId, true, false);
                     }
                 }
@@ -399,9 +407,9 @@ class NoTriggerGroup extends NoTriggerBase
             $this->LogMessage($this->Translate('All alarms have fired. Monitoring paused.'), KL_NOTIFY);
             $this->StopTimer();
         } else {
-            $TargetTime = $LastTime + $this->ReadPropertyInteger('Timer');
+            $TargetTime = $LastTime + $this->ReadPropertyInteger(Property::Timer);
             $DiffTime = $TargetTime - $NowTime;
-            $this->SetTimerInterval('NoTrigger', $DiffTime * 1000);
+            $this->SetTimerInterval(Timer::NoTrigger, $DiffTime * 1000);
         }
     }
 
@@ -410,7 +418,7 @@ class NoTriggerGroup extends NoTriggerBase
      */
     private function StopTimer(): void
     {
-        $this->SetTimerInterval('NoTrigger', 0);
+        $this->SetTimerInterval(Timer::NoTrigger, 0);
     }
 
     /**
@@ -424,17 +432,27 @@ class NoTriggerGroup extends NoTriggerBase
             $this->UnregisterVariableWatch($IPSVar->VarId);
         }
         $this->unlock('NoTriggerVarList');
-        if (!$this->ReadPropertyBoolean('Active')) {
+        if (!$this->ReadPropertyBoolean(Property::Active)) {
+            // Überwachung beendet: Liste und Alarmzähler zurücksetzen, sonst bliebe ein offener Alarm für immer bestehen.
+            // Es wird nur die Statusvariable zurückgesetzt, aber keine Ruhemeldung (Aktionen) gesendet.
+            $this->lock('NoTriggerVarList');
+            $this->NoTriggerVarList = new TNoTriggerVarList();
+            $this->unlock('NoTriggerVarList');
+            if ($this->Alerts > 0) {
+                $this->SetStateVar(false);
+            }
+            $this->Alerts = 0;
+            $this->ActiveVarID = 0;
             return;
         }
         $this->lock('NoTriggerVarList');
-        $NewVariables = json_decode($this->ReadPropertyString('Variables'), true);
+        $NewVariables = json_decode($this->ReadPropertyString(Property::Variables), true);
         $NewTriggerVarList = new TNoTriggerVarList();
         foreach ($NewVariables as $NewVariable) {
-            $Objekt = @IPS_GetObject($NewVariable['VariableID']);
-            if ($Objekt == 0) {
-                continue;
+            if (!IPS_ObjectExists($NewVariable['VariableID'])) {
+                continue; // Variable wurde gelöscht, bleibt aber in der Konfiguration erhalten.
             }
+            $Objekt = IPS_GetObject($NewVariable['VariableID']);
             if ($Objekt['ObjectType'] != OBJECTTYPE_VARIABLE) {
                 continue;
             }
@@ -461,7 +479,7 @@ class NoTriggerGroup extends NoTriggerBase
                     $this->SetStateVar(false);
                     $this->DoAction($OldTriggerVar->VarId, false, true);
                 } else { // noch mehr in Alarm, also kein state setzen und...
-                    if ($this->ReadPropertyBoolean('MultipleAlert')) { //bei mehrfach auch ruhe sende
+                    if ($this->ReadPropertyBoolean(Property::MultipleAlert)) { //bei mehrfach auch ruhe sende
                         $this->DoAction($OldTriggerVar->VarId, false, true);
                     }
                 }
