@@ -7,7 +7,7 @@ declare(strict_types=1);
  *
  * @package       NoTrigger
  * @file          module.php
- * @author        Michael Tröger <micha@nall-chan.net>
+ * @author        Michael Tröger <nall4chan@gmail.com>
  * @copyright     2015-2026 Michael Tröger
  * @license       Custom Non-Commercial Share-Alike License (see LICENSE)
  * @version       2.83
@@ -29,7 +29,7 @@ eval('declare(strict_types=1);namespace NoTrigger {?>' . file_get_contents(__DIR
  * NoTrigger Basis-Klasse für die die Überwachung von Variablen auf fehlende Änderung/Aktualisierung.
  * Erweitert IPSModule.
  *
- * @author        Michael Tröger <micha@nall-chan.net>
+ * @author        Michael Tröger <nall4chan@gmail.com>
  * @copyright     2015-2026 Michael Tröger
  * @license       Custom Non-Commercial Share-Alike License (see LICENSE)
  *

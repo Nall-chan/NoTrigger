@@ -7,7 +7,7 @@ declare(strict_types=1);
  *
  * @package       NoTrigger
  * @file          module.php
- * @author        Michael Tröger <micha@nall-chan.net>
+ * @author        Michael Tröger <nall4chan@gmail.com>
  * @copyright     2015-2026 Michael Tröger
  * @license       Custom Non-Commercial Share-Alike License (see LICENSE)
  * @version       2.83
@@ -25,7 +25,7 @@ use NoTrigger\Variables;
  * NoTrigger Klasse für die die Überwachung einer Variable auf fehlende Änderung/Aktualisierung.
  * Erweitert NoTriggerBase.
  *
- * @author        Michael Tröger <micha@nall-chan.net>
+ * @author        Michael Tröger <nall4chan@gmail.com>
  * @copyright     2015-2026 Michael Tröger
  * @license       Custom Non-Commercial Share-Alike License (see LICENSE)
  *
