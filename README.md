@@ -104,6 +104,7 @@ Zusätzlich hat jedes Modul eine eigene Eigenschaft für die Variable(n), siehe 
 
 **Prüfmodus:**  
 Legt fest, ob sich der Wert der Variable verändert haben muss (`Auf Änderung`) oder ob es reicht, dass die Variable aktualisiert wurde, auch wenn sich der Wert nicht geändert hat (`Auf Aktualisierung`).  
+Bei `Auf Änderung` zählt immer der Zeitpunkt der letzten Wertänderung, auch beim Übernehmen der Konfiguration und nach einem Neustart von Symcon. Eine Variable, deren Wert sich noch nie geändert hat, löst sofort einen Alarm aus.  
 
 **Intervallzeit:**  
 Der Zeitraum, in dem sich die Variable entsprechend dem Prüfmodus geändert haben muss. Wird er überschritten, wird die Statusvariable `STATE` gesetzt und es werden die Aktionen ausgeführt.  
@@ -114,6 +115,8 @@ Grundsätzlich wird ein Alarm ausgelöst, wenn die letzte Änderung bzw. Aktuali
 - `keine`: Für Geräte, die sich nur selten melden (z. B. einmal pro Woche oder Monat). Es ist sehr unwahrscheinlich, dass ein Neustart genau in den Zeitpunkt fällt, an dem sich die Variable ändern sollte. Eine Verzögerung wäre hier sogar ungünstig, weil dann vielleicht erst nach 10 statt nach 5 Tagen auffällt, dass ein Rauchmelder nicht mehr sendet.  
 - `Intervallzeit`: Für Geräte, die Symcon mit einem internen Timer abfragt (z. B. 1-Wire oder Modbus). Symcon hat nach dem Start dann die Zeit einer Intervallzeit, die Daten zu lesen, bevor es zu einem Alarm kommt. Beispiel: Der Neustart dauert 30 Sekunden, der letzte Wert vor dem Neustart ist älter und die Intervallzeit beträgt 5 Sekunden. Ohne Verzögerung gäbe es sofort nach dem Start einen Alarm.  
 - `bis Aktualisierung`: Für Geräte, bei denen unklar ist, wann sie nach einem Neustart wieder mit Symcon kommunizieren. Die Überwachung beginnt erst, wenn die Variable geändert bzw. aktualisiert wurde. Wird sie nach dem Neustart nie aktualisiert, wird auch nie ein Alarm erzeugt.  
+
+Bei der Variablenüberwachung (Group) gilt die Verzögerung für jede Variable einzeln: Bei `Intervallzeit` hat jede Variable nach dem Start eine volle Intervallzeit, bei `bis Aktualisierung` wird jede Variable erst überwacht, wenn sie sich selbst gemeldet hat.  
 
 ### 3. Statusvariable STATE
 
@@ -175,6 +178,22 @@ Umsetzung von Nall-chan als natives IPS-Modul für IPS ab Version 3.1.
 | Variablenüberwachung (Group)  | {28198BA1-3563-4C85-81AE-8176B53589B8} |
 
 ### 3. Changelog  
+
+**Version 2.84:**  
+
+> [!IMPORTANT]
+> Prüfmodus `Auf Änderung`: Nach dem Update können Instanzen sofort einen Alarm auslösen, wenn sich der Wert einer überwachten Variable länger als die Intervallzeit nicht geändert hat. Solche Alarme wurden bisher nicht erkannt, wenn die Variable zwischendurch ohne Wertänderung aktualisiert wurde.
+
+**Geändertes Verhalten**  
+
+- Variablenüberwachung (Group): Die Neustart-Verzögerung gilt jetzt für jede Variable einzeln. Bisher endete sie für alle Variablen, sobald sich nach einem Start von Symcon die erste Variable gemeldet hatte. Dadurch konnten Fehlalarme für Variablen entstehen, die sich noch nicht melden konnten.  
+
+**Fehlerbehebungen**  
+
+- Prüfmodus `Auf Änderung`: Beim Übernehmen der Konfiguration und nach einem Start von Symcon zählte auch eine Aktualisierung ohne Wertänderung als Lebenszeichen, bei der Variablenüberwachung (Group) zusätzlich bei jeder Neuberechnung des Timers. Der Alarm kam dadurch zu spät oder gar nicht. Jetzt zählt nur noch die letzte Wertänderung.  
+- Variablenüberwachung (Group), Neustart-Verzögerung `Intervallzeit`: Wurde nach einem Start von Symcon innerhalb der Intervallzeit keine Variable aktualisiert, wurde ein Alarm ohne Variable ausgelöst (`VARIABLE` = 0) und die Statusvariable `STATE` ging danach nicht mehr auf `false`.  
+- Variablenüberwachung (Group): War beim Beenden von Symcon ein Alarm offen, konnte die Statusvariable `STATE` nach dem Start auf `true` stehen bleiben, obwohl keine Variable mehr im Alarm war.  
+- Fiel die Auswertung genau auf den Ablauf der Intervallzeit, wurde der Timer gestoppt und der Alarm blieb aus.  
 
 **Version 2.83:**  
 

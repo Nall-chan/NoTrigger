@@ -10,12 +10,13 @@ declare(strict_types=1);
  * @author        Michael Tröger <nall4chan@gmail.com>
  * @copyright     2015-2026 Michael Tröger
  * @license       Custom Non-Commercial Share-Alike License (see LICENSE)
- * @version       2.83
+ * @version       2.84
  *
  */
 eval('declare(strict_types=1);namespace NoTrigger {?>' . file_get_contents(__DIR__ . '/../libs/helper/SemaphoreHelper.php') . '}');
 require_once __DIR__ . '/../libs/NoTriggerBase.php';
 
+use NoTrigger\Attribute;
 use NoTrigger\Property;
 use NoTrigger\Status;
 use NoTrigger\Timer;
@@ -28,7 +29,7 @@ use NoTrigger\Variables;
  * @copyright     2015-2026 Michael Tröger
  * @license       Custom Non-Commercial Share-Alike License (see LICENSE)
  *
- * @version       2.83
+ * @version       2.84
  */
 class TNoTriggerVar
 {
@@ -68,7 +69,7 @@ class TNoTriggerVar
  * @copyright     2015-2026 Michael Tröger
  * @license       Custom Non-Commercial Share-Alike License (see LICENSE)
  *
- * @version       2.83
+ * @version       2.84
  */
 class TNoTriggerVarList
 {
@@ -145,7 +146,7 @@ class TNoTriggerVarList
  * @copyright     2015-2026 Michael Tröger
  * @license       Custom Non-Commercial Share-Alike License (see LICENSE)
  *
- * @version       2.83
+ * @version       2.84
  *
  * @property int $Alerts Anzahl der Alarme
  * @property int $ActiveVarID IPS-ID der Variable, welche aktuell den Timer steuert
@@ -164,6 +165,7 @@ class NoTriggerGroup extends NoTriggerBase
     {
         parent::Create();
         $this->RegisterPropertyString(Property::Variables, json_encode([]));
+        $this->RegisterAttributeInteger(Attribute::StartTime, 0);
         $this->Alerts = 0;
         $this->ActiveVarID = 0;
         $this->NoTriggerVarList = new TNoTriggerVarList();
@@ -182,20 +184,10 @@ class NoTriggerGroup extends NoTriggerBase
         switch ($Message) {
             case IPS_KERNELSTARTED:
                 $this->GetAllTargets();
-                switch ($this->ReadPropertyInteger(Property::StartUp)) {
-                    case 0:
-                        if ($this->CheckConfig()) {
-                            $this->StartTimer();
-                        }
-                        break;
-                    case 1:
-                        if ($this->CheckConfig()) {
-                            $this->SetTimerInterval(Timer::NoTrigger, $this->ReadPropertyInteger(Property::Timer) * 1000);
-                        }
-                        break;
-                    case 2: // bis Aktualisierung: Überwachung registrieren, der Timer startet erst mit der nächsten Aktualisierung
-                        $this->CheckConfig();
-                        break;
+                // Die Neustart-Verzögerung wertet StartTimer für jede Variable einzeln anhand des Startzeitpunktes aus.
+                $this->WriteAttributeInteger(Attribute::StartTime, $this->ReadPropertyInteger(Property::StartUp) == 0 ? 0 : time());
+                if ($this->CheckConfig()) {
+                    $this->StartTimer();
                 }
                 $this->UnregisterMessage(0, IPS_KERNELSTARTED);
                 break;
@@ -302,6 +294,11 @@ class NoTriggerGroup extends NoTriggerBase
         if (IPS_GetKernelRunlevel() != KR_READY) {
             return;
         }
+        if ($this->ActiveVarID == 0) {
+            // Keine Variable steuert den Timer: Es gibt keine auslösende Variable, daher alle Variablen regulär auswerten.
+            $this->StartTimer();
+            return;
+        }
         if ($this->Alerts == 0) {
             $this->SetStateVar(true);
             $this->DoAction($this->ActiveVarID, true, false);
@@ -360,7 +357,9 @@ class NoTriggerGroup extends NoTriggerBase
     }
 
     /**
-     * Startet den Timer bis zum Alarm.
+     * Wertet alle Variablen aus, löst fällige Alarme aus und startet den Timer bis zum nächsten Alarm.
+     * Die Neustart-Verzögerung gilt je Variable, solange ihr letztes Lebenszeichen vor dem Start von Symcon liegt:
+     * Bei 'Intervallzeit' zählt der Startzeitpunkt als Lebenszeichen, bei 'bis Aktualisierung' wird sie noch nicht überwacht.
      */
     private function StartTimer(): void
     {
@@ -368,6 +367,9 @@ class NoTriggerGroup extends NoTriggerBase
             return;
         }
         $this->ActiveVarID = 0;
+        $StartUp = $this->ReadPropertyInteger(Property::StartUp);
+        $StartTime = $this->ReadAttributeInteger(Attribute::StartTime);
+        $Waiting = false; // mindestens eine Variable wartet noch auf ihr erstes Lebenszeichen nach dem Start
         $NowTime = time();
         $LastTime = $NowTime + 98765; //init wert damit lasttime immer größer als aktuelle zeit
         $this->lock('NoTriggerVarList');
@@ -379,10 +381,18 @@ class NoTriggerGroup extends NoTriggerBase
             if ($IPSVars->Alert === true) {
                 continue;
             }
-            $Variable = IPS_GetVariable($IPSVars->VarId);
-            $TestTime = $Variable['VariableUpdated'];
+            $TestTime = $this->GetLastTriggerTime($IPSVars->VarId);
+            if ($TestTime < $StartTime) {
+                if ($StartUp == 2) {
+                    $Waiting = true;
+                    continue;
+                }
+                if ($StartUp == 1) {
+                    $TestTime = $StartTime;
+                }
+            }
 
-            if (($TestTime + $this->ReadPropertyInteger(Property::Timer)) < $NowTime) { //alarm da in vergangenheit
+            if (($TestTime + $this->ReadPropertyInteger(Property::Timer)) <= $NowTime) { //alarm da in vergangenheit
                 $TriggerVarList->Items[$i]->Alert = true;
 
                 if ($this->Alerts == 0) {
@@ -403,8 +413,17 @@ class NoTriggerGroup extends NoTriggerBase
         }
         $this->NoTriggerVarList = $TriggerVarList;
         $this->unlock('NoTriggerVarList');
+        if ($this->Alerts == 0) {
+            // STATE kann noch von einem Alarm vor dem Neustart gesetzt sein, die Alarmliste ist dann aber leer.
+            $StateID = $this->ReadPropertyBoolean(Property::HasState) ? $this->FindIDForIdent(Variables::State) : 0;
+            if (IPS_VariableExists($StateID) && GetValueBoolean($StateID)) {
+                $this->SetStateVar(false);
+            }
+        }
         if ($this->ActiveVarID == 0) {
-            $this->LogMessage($this->Translate('All alarms have fired. Monitoring paused.'), KL_NOTIFY);
+            if (!$Waiting) {
+                $this->LogMessage($this->Translate('All alarms have fired. Monitoring paused.'), KL_NOTIFY);
+            }
             $this->StopTimer();
         } else {
             $TargetTime = $LastTime + $this->ReadPropertyInteger(Property::Timer);

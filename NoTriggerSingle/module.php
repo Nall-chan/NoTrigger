@@ -10,7 +10,7 @@ declare(strict_types=1);
  * @author        Michael Tröger <nall4chan@gmail.com>
  * @copyright     2015-2026 Michael Tröger
  * @license       Custom Non-Commercial Share-Alike License (see LICENSE)
- * @version       2.83
+ * @version       2.84
  *
  */
 
@@ -29,7 +29,7 @@ use NoTrigger\Variables;
  * @copyright     2015-2026 Michael Tröger
  * @license       Custom Non-Commercial Share-Alike License (see LICENSE)
  *
- * @version       2.83
+ * @version       2.84
  *
  * @property bool $State Letzter Zustand
  * @property int $VarId ID der überwachten Variable
@@ -189,11 +189,10 @@ class NoTriggerSingle extends NoTriggerBase
             $this->SetStatus(Status::VariableNotExists);
             return;
         }
-        $Variable = IPS_GetVariable($this->ReadPropertyInteger(Property::VarID));
-        $LastTime = $Variable['VariableUpdated'];
+        $LastTime = $this->GetLastTriggerTime($this->ReadPropertyInteger(Property::VarID));
         $TargetTime = $LastTime + $this->ReadPropertyInteger(Property::Timer);
         $DiffTime = $TargetTime - $NowTime;
-        if ($TargetTime < $NowTime) {
+        if ($TargetTime <= $NowTime) {
             $this->FireAlarm();
         } else {
             $this->SetStateVar(false);

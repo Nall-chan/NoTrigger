@@ -10,7 +10,7 @@ declare(strict_types=1);
  * @author        Michael Tröger <nall4chan@gmail.com>
  * @copyright     2015-2026 Michael Tröger
  * @license       Custom Non-Commercial Share-Alike License (see LICENSE)
- * @version       2.83
+ * @version       2.84
  *
  */
 
@@ -33,7 +33,7 @@ eval('declare(strict_types=1);namespace NoTrigger {?>' . file_get_contents(__DIR
  * @copyright     2015-2026 Michael Tröger
  * @license       Custom Non-Commercial Share-Alike License (see LICENSE)
  *
- * @version       2.83
+ * @version       2.84
  *
  * @method bool SendDebug(string $Message, mixed $Data, int $Format)
  * @method int FindIDForIdent(string $Ident)
@@ -176,6 +176,21 @@ class NoTriggerBase extends IPSModuleStrict
     }
 
     /**
+     * Liefert den Zeitpunkt des letzten Lebenszeichens einer Variable passend zum Prüfmodus:
+     * im Prüfmodus 'Auf Änderung' die letzte Wertänderung, sonst die letzte Aktualisierung.
+     * Eine nie geänderte bzw. nie aktualisierte Variable liefert 0.
+     *
+     * @param int $VariableID IPS-ID der Variable.
+     *
+     * @return int Unix-Zeitstempel.
+     */
+    protected function GetLastTriggerTime(int $VariableID): int
+    {
+        $Variable = IPS_GetVariable($VariableID);
+        return $Variable[$this->ReadPropertyInteger(Property::CheckMode) == 1 ? 'VariableChanged' : 'VariableUpdated'];
+    }
+
+    /**
      * Startet die Aktionen asynchron über ein Skript (RequestAction 'RunActions').
      *
      * @param int  $IPSVarID  ID der auslösenden Variable.
@@ -190,6 +205,7 @@ class NoTriggerBase extends IPSModuleStrict
         $AlarmData['SENDER'] = 'NoTrigger';
         $AlarmData['PARENT'] = $this->InstanceID;
         $AlarmData['EVENT'] = $this->InstanceID;
+        $this->SendDebug('DoAction', $AlarmData, 0);
         IPS_RunScriptText('IPS_RequestAction(' . $this->InstanceID . ',' . var_export(Ident::RunActions, true) . ',' . var_export(serialize($AlarmData), true) . ');');
     }
 

@@ -13,7 +13,7 @@ namespace NoTrigger;
  * @author        Michael Tröger <nall4chan@gmail.com>
  * @copyright     2015-2026 Michael Tröger
  * @license       Custom Non-Commercial Share-Alike License (see LICENSE)
- * @version       2.83
+ * @version       2.84
  *
  */
 
@@ -48,6 +48,14 @@ class Variables
 class Timer
 {
     public const NoTrigger = 'NoTrigger';
+}
+
+/**
+ * Namen der Attribute.
+ */
+class Attribute
+{
+    public const StartTime = 'StartTime';
 }
 
 /**
