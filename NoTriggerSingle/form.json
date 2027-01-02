@@ -154,6 +154,11 @@
             "caption": "Watchdog inactive."
         },
         {
+            "code": 106,
+            "icon": "inactive",
+            "caption": "Standby: this system is a slave and does not monitor the variables"
+        },
+        {
             "code": 202,
             "icon": "error",
             "caption": "Timer to small."

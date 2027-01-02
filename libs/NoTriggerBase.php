@@ -24,6 +24,7 @@ use NoTrigger\Variables;
 eval('declare(strict_types=1);namespace NoTrigger {?>' . file_get_contents(__DIR__ . '/helper/VariableHelper.php') . '}');
 eval('declare(strict_types=1);namespace NoTrigger {?>' . file_get_contents(__DIR__ . '/helper/BufferHelper.php') . '}');
 eval('declare(strict_types=1);namespace NoTrigger {?>' . file_get_contents(__DIR__ . '/helper/DebugHelper.php') . '}');
+eval('declare(strict_types=1);namespace NoTrigger {?>' . file_get_contents(__DIR__ . '/helper/ReplicationHelper.php') . '}');
 
 /**
  * NoTrigger Basis-Klasse für die die Überwachung von Variablen auf fehlende Änderung/Aktualisierung.
@@ -43,6 +44,7 @@ class NoTriggerBase extends IPSModuleStrict
     use \NoTrigger\VariableHelper;
     use \NoTrigger\BufferHelper;
     use \NoTrigger\DebugHelper;
+    use \NoTrigger\ReplicationStandby;
 
     /**
      * Interne Funktion des SDK.
@@ -199,6 +201,9 @@ class NoTriggerBase extends IPSModuleStrict
      */
     protected function DoAction(int $IPSVarID, bool $NewState, bool $OldState): void
     {
+        if ($this->IsReplicationStandby()) {
+            return;
+        }
         $AlarmData['VALUE'] = $NewState;
         $AlarmData['OLDVALUE'] = $OldState;
         $AlarmData['VARIABLE'] = $IPSVarID;

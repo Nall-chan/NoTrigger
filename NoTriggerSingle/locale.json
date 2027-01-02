@@ -1,6 +1,7 @@
 {
     "translations": {
         "de": {
+            "Standby: this system is a slave and does not monitor the variables": "StandBy: Dieses System ist ein Slave und überwacht die Variablen nicht",
             "Active": "Aktiv",
             "Variables": "Variablen",
             "Variable": "Variable",

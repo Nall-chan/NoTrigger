@@ -71,6 +71,8 @@ class Ident
  */
 class Status
 {
+    /** StandBy, die Konstante IS_STANDBY gibt es nicht in jeder Symcon-Version. */
+    public const Standby = 106;
     public const TimerTooSmall = IS_EBASE + 2;
     public const NoVariable = IS_EBASE + 3;
     public const VariableIsSelf = IS_EBASE + 4;

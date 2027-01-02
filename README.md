@@ -14,7 +14,7 @@
 - [1. Funktionsumfang](#1-funktionsumfang)
 - [2. Voraussetzungen](#2-voraussetzungen)
 - [3. Software-Installation](#3-software-installation)
-- [4. Enthaltende Module](#4-enthaltende-module)
+- [4. Enthaltene Module](#4-enthaltene-module)
   - [Variablenüberwachung (Single)](#variablenüberwachung-single)
   - [Variablenüberwachung (Group)](#variablenüberwachung-group)
 - [5. Gemeinsame Einstellungen](#5-gemeinsame-einstellungen)
@@ -65,7 +65,7 @@ Nach Ablauf der Intervallzeit wird, je nach Konfiguration, eine Statusvariable g
 
 ![Module-Store](imgs/install.png)  
 
-## 4. Enthaltende Module
+## 4. Enthaltene Module
 
 ### [Variablenüberwachung (Single)](NoTriggerSingle/README.md)
 
@@ -178,6 +178,10 @@ Umsetzung von Nall-chan als natives IPS-Modul für IPS ab Version 3.1.
 | Variablenüberwachung (Group)  | {28198BA1-3563-4C85-81AE-8176B53589B8} |
 
 ### 3. Changelog  
+
+**Version 2.85:**  
+
+- Interne Verbesserungen  
 
 **Version 2.84:**  
 

@@ -57,6 +57,13 @@ class NoTriggerSingle extends NoTriggerBase
      */
     public function MessageSink(int $TimeStamp, int $SenderID, int $Message, array $Data): void
     {
+        if ($this->IsReplicationStandby()) {
+            if ($Message == IPS_KERNELSTARTED) {
+                $this->UnregisterMessage(0, IPS_KERNELSTARTED);
+                $this->ApplyChanges();
+            }
+            return;
+        }
         switch ($Message) {
             case IPS_KERNELSTARTED:
                 switch ($this->ReadPropertyInteger(Property::StartUp)) {
@@ -111,6 +118,12 @@ class NoTriggerSingle extends NoTriggerBase
         $this->MaintainVariable(Variables::State, 'STATE', VARIABLETYPE_BOOLEAN, '~Alert', 0, $this->ReadPropertyBoolean(Property::HasState));
         if (IPS_GetKernelRunlevel() != KR_READY) {
             $this->RegisterMessage(0, IPS_KERNELSTARTED);
+            return;
+        }
+        if ($this->ReadPropertyBoolean(Property::Active) && $this->IsReplicationStandby()) {
+            // Der Master überwacht. Nur mit diesem Status ruft Symcon beim Hochstufen ApplyChanges auf.
+            $this->StopTimer();
+            $this->SetStatus(Status::Standby);
             return;
         }
         if ($this->CheckConfig()) {
